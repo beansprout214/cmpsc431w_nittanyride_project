@@ -6,6 +6,7 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "fastapi[standard]>=0.162.6",
     "itsdangerous>=2.2.0",
+    "python-dotenv>=1.2.4",
 ]
 
 [dependency-groups]
