@@ -14,16 +14,17 @@ ph = PasswordHasher()
 def get_db():
   return sqlite3.connect("nittanyRide.db")
 
-@app.get("/login")
+@app.get("/api/login")
 def login_page(request: Request):
   return templates.TemplateResponse(request, "login.html", {"error": None})
   
-@app.post("/login")
+@app.post("/api/login")
 def login(request: Request, email: str = Form(...), password: str = Form(...)):
   email = email.strip().lower()
   connection = get_db()
   cursor = connection.cursor()
   row = cursor.execute("SELECT password FROM User WHERE email_address = ?",(email,)).fetchone()
+  stored_hash = None
   if row and row[0]:
     stored_hash = row[0]
   if stored_hash:
@@ -40,6 +41,7 @@ def login(request: Request, email: str = Form(...), password: str = Form(...)):
   rider = cursor.execute("SELECT 1 FROM Rider WHERE rider_email_address = ?",(email,)).fetchone()
   connection.close()
   role = None
+  # Users only belong to a single role at any given time. This system is designed around that. Multi-role support is not intended for NittanyRide's MVP.
   if support:
     role = "support"
   elif driver:
@@ -53,7 +55,7 @@ def login(request: Request, email: str = Form(...), password: str = Form(...)):
   request.session["role"] = role
   return RedirectResponse(url="/" + request.session["role"],status_code=303)
 
-@app.get("/rider")
+@app.get("/api/rider")
 def rider_page(request: Request):
   if "email" not in request.session:
     return RedirectResponse(url="/login",status_code=303)
@@ -63,7 +65,7 @@ def rider_page(request: Request):
     request, "rider.html", {"email":request.session["email"],"role":request.session["role"]}
   )
 
-@app.get("/driver")
+@app.get("/api/driver")
 def driver_page(request: Request):
   if "email" not in request.session:
     return RedirectResponse(url="/login",status_code=303)
@@ -73,7 +75,7 @@ def driver_page(request: Request):
     request, "driver.html", {"email":request.session["email"],"role":request.session["role"]}
   )
 
-@app.get("/support")
+@app.get("/api/support")
 def support_page(request: Request):
   if "email" not in request.session:
     return RedirectResponse(url="/login",status_code=303)
@@ -83,11 +85,11 @@ def support_page(request: Request):
     request, "support.html", {"email":request.session["email"],"role":request.session["role"]}
   )
 
-@app.get("/logout")
+@app.get("/api/logout")
 def logout(request: Request):
   request.session.clear()
   return RedirectResponse(url="/login",status_code=303)
 
-@app.get("/")
+@app.get("/api/")
 def blank(request: Request):
   return RedirectResponse(url="/login",status_code=303)
