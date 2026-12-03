@@ -1,13 +1,15 @@
 import sqlite3
 from pydantic import BaseModel
-from fastapi import FastAPI, Request, Form, HTTPException
-from fastapi.responses import RedirectResponse
+from fastapi import FastAPI, Request, HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
+import os
+from dotenv import load_dotenv
 
+load_dotenv()
 app = FastAPI()
-app.add_middleware(SessionMiddleware, secret_key="temp")
+app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_SECRET"])
 ph = PasswordHasher()
 
 def get_db():
@@ -64,7 +66,7 @@ def logout(request: Request):
 def rider(request: Request):
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
-  if not request.session["role"] == "rider":
+  if not request.session.get("role") == "rider":
     raise HTTPException(status_code=403,detail="Session role does not have permission to view this page")
   return {"ok":True}
 
@@ -72,7 +74,7 @@ def rider(request: Request):
 def driver(request: Request):
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
-  if not request.session["role"] == "driver":
+  if not request.session.get("role") == "driver":
     raise HTTPException(status_code=403,detail="Session role does not have permission to view this page")
   return {"ok":True}
 
@@ -80,7 +82,7 @@ def driver(request: Request):
 def support_staff(request: Request):
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
-  if not request.session["role"] == "support_staff":
+  if not request.session.get("role") == "support_staff":
     raise HTTPException(status_code=403,detail="Session role does not have permission to view this page")
   return {"ok":True}
 
@@ -88,4 +90,4 @@ def support_staff(request: Request):
 def me(request: Request):
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
-  return {"first_name":request.session.get("first_name"),"role":request.session("role")}
+  return {"first_name":request.session.get("first_name"),"role":request.session.get("role")}
