@@ -1,8 +1,9 @@
 from argon2 import PasswordHasher
 import sqlite3
+from pathlib import Path
 
 ph = PasswordHasher()
-connection = sqlite3.connect("nittanyRide.db")
+connection = sqlite3.connect(Path(__file__).resolve().parent.parent / "nittanyRide.db")
 cursor = connection.cursor()
 cursor.execute("PRAGMA foreign_keys = ON;")
 

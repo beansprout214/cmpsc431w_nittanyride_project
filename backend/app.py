@@ -6,6 +6,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
 import os
 from dotenv import load_dotenv
+from pathlib import Path
 
 load_dotenv()
 app = FastAPI()
@@ -13,7 +14,7 @@ app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_SECRET"])
 ph = PasswordHasher()
 
 def get_db():
-  return sqlite3.connect("nittanyRide.db")
+  return sqlite3.connect(Path(__file__).resolve().parent.parent / "nittanyRide.db")
 
 class Body(BaseModel):
   email:str
