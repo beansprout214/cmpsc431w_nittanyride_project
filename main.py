@@ -6,6 +6,7 @@ connection = sqlite3.connect('nittanyRide.db')
 # Cursur for later use
 cursor = connection.cursor()
 
+# Need to replace with ignore statements
 cursor.execute("DROP TABLE IF EXISTS User")
 cursor.execute("DROP TABLE IF EXISTS Rider")
 cursor.execute("DROP TABLE IF EXISTS Driver")
@@ -15,8 +16,12 @@ cursor.execute("DROP TABLE IF EXISTS Payment_Information")
 cursor.execute("DROP TABLE IF EXISTS Vehicle_Information")
 cursor.execute("DROP TABLE IF EXISTS Ride_Type_Application")
 cursor.execute("DROP TABLE IF EXISTS Categories")
+cursor.execute("DROP TABLE IF EXISTS SubCategories")
 cursor.execute("DROP TABLE IF EXISTS Ride_Offerings")
 cursor.execute("DROP TABLE IF EXISTS Ride_Requests")
+cursor.execute("DROP TABLE IF EXISTS Review")
+cursor.execute("DROP TABLE IF EXISTS Lost_Report_Table")
+cursor.execute("DROP TABLE IF EXISTS Cancellation_Table")
 
 
 # Need to enable foreign key support in sqlite
@@ -278,6 +283,33 @@ for i in categoryExec:
   print(i)
 
 
+# Categories table
+subcategories_table = """
+CREATE TABLE if not exists SubCategories (
+  subcategory_ID TEXT Primary Key NOT NULL CHECK (length(subcategory_ID) <= 9),
+  parent_category_ID TEXT NOT NULL CHECK (length(parent_category_ID) <= 9),
+  subcategory_name TEXT NOT NULL CHECK (length(subcategory_name) <= 30),
+  Foreign Key (parent_category_ID) References Categories (category_ID)
+)
+"""
+try:
+  cursor.execute(subcategories_table)
+except Exception as e:
+  print(e)
+  connection.rollback()
+  connection.close()
+
+print("\nSubCategories Table: ")
+with open('csv_files/subcategories.csv', 'r') as subcategoryFile:
+  for row in subcategoryFile:
+    cursor.execute("INSERT INTO SubCategories (subcategory_ID, parent_category_ID, subcategory_name) VALUES (?,?,?)", row.rstrip("\n").split(","))
+    connection.commit()
+
+subcategoryExec = cursor.execute("SELECT * FROM SubCategories").fetchall()
+for i in subcategoryExec:
+  print(i)
+
+
 # Ride Offering table
 ride_offering_table = """
 CREATE TABLE if not exists Ride_Offerings (
@@ -340,4 +372,102 @@ with open('csv_files/ride_requests.csv', 'r') as requestFile:
 
 requestsExec = cursor.execute("SELECT * FROM Ride_Requests").fetchall()
 for i in requestsExec:
+  print(i)
+
+
+# Review table
+review_table = """
+CREATE TABLE if not exists Review (
+  review_ID TEXT Primary Key NOT NULL CHECK (length(review_ID) <= 9), 
+  ride_request_ID TEXT NOT NULL CHECK (length(ride_request_ID) <= 9), 
+  review TEXT CHECK (length(review) <= 250),
+  rating DECIMAL (2, 1),
+  date DATETIME NOT NULL,
+  Foreign Key (ride_request_ID) References Ride_Requests (ride_request_ID)  
+)
+"""
+try:
+  cursor.execute(review_table)
+except Exception as e:
+  print(e)
+  connection.rollback()
+  connection.close()
+
+print("\nReview Table: ")
+with open('csv_files/review.csv', 'r') as revFile:
+  for row in revFile:
+    cursor.execute("INSERT INTO Review (review_ID, ride_request_ID, review, rating, date) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
+    connection.commit()
+
+reviewExec = cursor.execute("SELECT * FROM Review").fetchall()
+for i in reviewExec:
+  print(i)
+
+
+# Lost Item report table
+lost_report_table = """
+CREATE TABLE if not exists Lost_Report_Table (
+  report_ID TEXT Primary Key NOT NULL CHECK (length(report_ID) <= 9), 
+  ride_offering_ID TEXT NOT NULL CHECK (length(ride_offering_ID) <= 9), 
+  rider_email_address TEXT NOT NULL CHECK (length(rider_email_address) <= 30),
+  driver_email_address TEXT NOT NULL CHECK (length(driver_email_address) <= 30),
+  report_type TEXT NOT NULL CHECK (length(report_type) <= 25),
+  item_name TEXT NOT NULL CHECK (length(item_name) <= 25),
+  description TEXT CHECK (length(description) <= 150),
+  image_path TEXT CHECK (length(image_path) <= 250),
+  status TEXT CHECK (length(status) <= 25),
+  date_reported DATETIME NOT NULL,
+  date_resolved DATETIME NOT NULL,
+  Foreign Key (rider_email_address) References Rider (rider_email_address),
+  Foreign Key (driver_email_address) References Driver (driver_email_address),
+  Foreign Key (ride_offering_ID) References Ride_Offerings (ride_offering_ID)
+)
+"""
+
+try:
+  cursor.execute(lost_report_table)
+except Exception as e:
+  print(e)
+  connection.rollback()
+  connection.close()
+
+print("\nLost Item Report Table: ")
+with open('csv_files/lost_report.csv', 'r') as lostFile:
+  for row in lostFile:
+    cursor.execute("INSERT INTO Lost_Report_Table (report_ID, ride_offering_ID, rider_email_address, driver_email_address, report_type, item_name, description, image_path, status, date_reported, date_resolved) VALUES (?,?,?,?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    connection.commit()
+
+lostExec = cursor.execute("SELECT * FROM Lost_Report_Table").fetchall()
+for i in lostExec:
+  print(i)
+
+
+# Cancellation table
+cancellation_table = """
+CREATE TABLE if not exists Cancellation_Table (
+  cancellation_ID TEXT PRIMARY KEY NOT NULL CHECK (length(cancellation_ID) <= 9),
+  ride_offering_ID TEXT NOT NULL CHECK (length(ride_offering_ID) <= 9),
+  assigned_support_email_address TEXT NOT NULL CHECK (length(assigned_support_email_address) <=30 ),  
+  status TEXT CHECK (length(status) <= 25),
+  date DATETIME NOT NULL,
+  Foreign Key (ride_offering_ID) References Ride_Offerings (ride_offering_ID),
+  Foreign Key (assigned_support_email_address) References Support_Staff (support_email_address)
+)
+"""
+
+try:
+  cursor.execute(cancellation_table)
+except Exception as e:
+  print(e)
+  connection.rollback()
+  connection.close()
+
+print("\nCancellation Table: ")
+with open('csv_files/cancellation.csv', 'r') as cancelFile:
+  for row in cancelFile:
+    cursor.execute("INSERT INTO Cancellation_Table (cancellation_ID, ride_offering_ID, assigned_support_email_address, status, date) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
+    connection.commit()
+
+cancelExec = cursor.execute("SELECT * FROM Cancellation_Table").fetchall()
+for i in cancelExec:
   print(i)
