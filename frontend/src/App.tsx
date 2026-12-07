@@ -1,23 +1,81 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import LoginPage from './pages/LoginPage'
 import RiderPage from './pages/RiderPage'
+import { formatRole } from './types';
 import type { UserPageProps } from './types'
 import DriverPage from './pages/DriverPage'
 import SupportStaffPage from './pages/SupportStaffPage'
 
 export default function App() {
-  const [user, setUser] = useState<UserPageProps | null>(null
-  )
+  const [user, setUser] = useState<UserPageProps | null>(null)
+  const [logoutError, setLogoutError] = useState('')
+  const [checkSession, setCheckSession] = useState(true)
 
+  useEffect(() => {
+    let active = true
+
+    async function checkSession() {
+      try {
+        const response = await fetch('/api/me')
+        if (!response.ok) return
+
+        const account = await response.json()
+        const role = formatRole(account.role)
+
+        if (active && role && typeof account.first_name === 'string') {
+          setUser({ firstName: account.first_name, role })
+        }
+      } catch {
+        // If the backend just explodes show the login form.
+      } finally {
+        if (active) setCheckSession(false)
+      }
+    }
+
+    checkSession()
+    return () => { active = false }
+  }, [])
+
+  async function handleLogout() {
+    setLogoutError('')
+
+    try {
+      const response = await fetch('/api/logout', { method: 'POST' })
+
+      if (!response.ok) {
+        setLogoutError('Sign out failed. Please try again!')
+        return
+      }
+
+      setUser(null)
+    } catch {
+      setLogoutError("Could not reach the server. Please try again!")
+    }
+  }
+
+  let roleScreen
+
+  if (checkSession) {
+    return <p role="status">Checking your session…</p>
+  }
   if (user === null) {
-    return <LoginPage onLogin= {setUser}/>
+    return <LoginPage onLogin={setUser} />
   }
   if (user.role === 'Rider') {
-    return <RiderPage {...user}/>
+    roleScreen = <RiderPage {...user} />
   }
-  if (user.role === 'Driver') {
-    return <DriverPage {...user}/>
+  else if (user.role === 'Driver') {
+    roleScreen = <DriverPage {...user} />
   }
-  // formatRole() in LoginPage.tsx checks for role validity so this structure isn't as dumb as it looks. 
-  return <SupportStaffPage {...user}/>
+  else {
+    roleScreen = <SupportStaffPage {...user} />
+  }
+
+  return (
+    <>
+      <button type="button" onClick={handleLogout}>Sign Out</button>
+      {logoutError && <p role="alert">{logoutError}</p>}
+      {roleScreen}
+    </>
+  )
 }

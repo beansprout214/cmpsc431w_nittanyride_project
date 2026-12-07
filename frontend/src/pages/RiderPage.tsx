@@ -3,7 +3,7 @@ import type { UserPageProps } from '../types'
 
 
 type Ride = {
-    id:number
+    id: number
     description: string
     fareRate: number
 }
@@ -40,14 +40,15 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
 
                         setResults(matches)
 
-                        if (matches.length === 0 ) {
+                        if (matches.length === 0) {
                             setSearchMethod(`No rides found for ${keyword}`)
-                        } else{
-                            setSearchMethod(`Rides found: ${matches.length } `)                       }
+                        } else {
+                            setSearchMethod(`Rides found: ${matches.length} `)
+                        }
                     }}>
-                        <label htmlFor = "keyword">Where are you going?</label>
-                        <input id="keyword" name="keyword" type="text"/>
-                        <button type = "submit">Search rides</button>
+                        <label htmlFor="keyword">Where are you going?</label>
+                        <input id="keyword" name="keyword" type="text" />
+                        <button type="submit">Search rides</button>
                     </form>
                     <p role="status">{searchMethod}</p>
                     {results.length > 0 && (
