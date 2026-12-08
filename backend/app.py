@@ -92,3 +92,45 @@ def me(request: Request):
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
   return {"first_name":request.session.get("first_name"),"role":request.session.get("role")}
+
+@app.get("/api/rides/search")
+def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: float | None = None):
+  rider(request)
+  
+  query = """
+    SELECT
+      r.ride_offering_ID AS id,
+      r.description,
+      r.Fare_rate AS fareRate,
+      r.availability,
+      v.make || ' ' || v.model AS vehicle,
+      c.category_name,
+      u.first_name || ' ' || u.last_name AS driver
+    FROM Ride_Offerings AS r
+    JOIN Vehicle_information AS v ON r.vehicle_ID = v.vehicle_ID
+    JOIN Categories AS c ON r.category_ID = c.category_ID
+    JOIN user AS u ON r.driver_email_address = u.email_address
+    WHERE r.availability = 'Available'
+      AND r.seat_capacity > 0
+      AND r.fare_rate >= :min_fare
+      AND (:max_fare is NULL or r.fare_rate <= :max_fare)
+      AND (
+        vehicle LIKE :keyword
+        OR r.description LIKE :keyword
+        OR c.category_name LIKE :keyword
+        OR driver LIKE :keyword
+      )
+    ORDER BY r.fare_rate;
+"""
+  filters = {
+    "keyword": f"%{keyword.strip()}%",
+    "min_fare": min_fare,
+    "max_fare": max_fare,
+    }
+  connection = get_db()
+  try:
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(query,filters).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
