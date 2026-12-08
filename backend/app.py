@@ -1,5 +1,5 @@
 import sqlite3
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi import FastAPI, Request, HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 from argon2 import PasswordHasher
@@ -19,6 +19,13 @@ def get_db():
 class Body(BaseModel):
   email:str
   password:str
+
+class offeringBody(BaseModel):
+  vehicle_id: str
+  category_id: str
+  description: str = Field(min_length=1, max_length=250)
+  fare: float = Field(gt=0, allow_inf_nan=False)
+  seats: int = Field(gt=0)
 
 @app.post("/api/login")
 def login(request: Request, body: Body):
@@ -79,6 +86,85 @@ def driver(request: Request):
     raise HTTPException(status_code=403,detail="Session role does not have permission to view this page")
   return {"ok":True}
 
+@app.get("/api/driver/vehicles")
+def get_driver_vehicles(request: Request):
+  driver(request)
+  email = request.session['email']
+  query = """
+          SELECT vehicle_ID AS id, make, model
+          FROM vehicle_Information
+          WHERE driver_email_address =?
+          ORDER BY make, model, vehicle_ID
+          """
+  connection = get_db()
+  try:
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(query, (email,)).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
+
+@app.get('/api/driver/categories')
+def get_ride_categories(request: Request):
+  driver(request)
+  query = """
+          SELECT category_ID AS id, category_name AS name
+          FROM categories
+          ORDER BY category_name
+          """
+  connection = get_db()
+  try:
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(query).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
+
+@app.post("/api/driver/offerings", status_code =201)
+def publish_offering(request: Request, body: offeringBody):
+  driver(request)
+  email = request.session["email"]
+  description = body.description.strip()
+  vehicleQuery = """
+          SELECT 1 FROM vehicle_information
+          WHERE vehicle_ID = ? AND driver_email_address = ?
+          """
+  last_numberQuery = """
+          SELECT COALESCE(MAX(CAST(substr(ride_offering_ID, 4) AS INTEGER)), 0)
+          FROM Ride_Offerings
+          WHERE ride_offering_ID LIKE 'OFR%'
+          """
+  addNewRideQuery = """
+          INSERT INTO Ride_Offerings(ride_offering_ID, driver_email_address, vehicle_ID, category_ID, description,
+          availability, fare_rate, seat_capacity)
+          VALUES (?,?,?,?,?,'Available',?,?)
+          """
+  if not description:
+    raise HTTPException(422, "Enter a ride description")
+  connection = get_db()
+
+  try:
+    with connection:
+      connection.execute("BEGIN IMMEDIATE")
+
+      vehicle = connection.execute(vehicleQuery, (body.vehicle_id, email)).fetchone()
+      if not vehicle:
+        raise HTTPException(400, "Choose one of your registered vehicles")
+
+      category = connection.execute("SELECT 1 FROM Categories WHERE category_ID = ?", (body.category_id,),).fetchone()
+
+      if not category:
+        raise HTTPException(400, "Choose an existing ride category")
+
+      last_number = connection.execute(last_numberQuery).fetchone()[0]
+
+      ride_id = f"OFR{last_number + 1:03d}"
+
+      connection.execute(addNewRideQuery, (ride_id, email, body.vehicle_id, body.category_id, description, body.fare, body.seats))
+      return {"id":ride_id}
+  finally:
+    connection.close()
+
 @app.get("/api/support_staff")
 def support_staff(request: Request):
   if not request.session:
@@ -93,12 +179,36 @@ def me(request: Request):
     raise HTTPException(status_code=401,detail="No session")
   return {"first_name":request.session.get("first_name"),"role":request.session.get("role")}
 
+@app.get("/api/rider/payment-methods")
+def get_payment_methods(request: Request):
+  rider(request)
+  email = request.session["email"]
+
+  query = """
+    SELECT
+      card_ID AS id,
+      card_type AS cardType,
+      substr(card_number, -4) AS lastFour
+    FROM Payment_Information
+    WHERE rider_email_address = ?
+    ORDER BY card_ID
+  """
+  connection = get_db()
+  try:
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(query, (email,)).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
+
 @app.get("/api/rides/search")
 def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: float | None = None):
   rider(request)
   
   query = """
     SELECT
+      r.seat_capacity AS seats,
+      d.rating AS driverRating,
       r.ride_offering_ID AS id,
       r.description,
       r.Fare_rate AS fareRate,
@@ -107,6 +217,7 @@ def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: 
       c.category_name,
       u.first_name || ' ' || u.last_name AS driver
     FROM Ride_Offerings AS r
+    JOIN Driver AS d ON r.driver_email_address = d.driver_email_address
     JOIN Vehicle_information AS v ON r.vehicle_ID = v.vehicle_ID
     JOIN Categories AS c ON r.category_ID = c.category_ID
     JOIN user AS u ON r.driver_email_address = u.email_address
