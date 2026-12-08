@@ -26,6 +26,11 @@ type CheckoutProps = {
     onBooked: () => void
 }
 
+type Category = {
+    id: string
+    name: string
+}
+
 function Checkout({ rideId, seats, onBooked }: CheckoutProps) {
     const [cards, setCards] = useState<PaymentMethod[] | null>(null)
     const [selectedCardId, seSelectedCardId] = useState('')
@@ -112,7 +117,64 @@ function Checkout({ rideId, seats, onBooked }: CheckoutProps) {
         </fieldset>
     )
 }
+function CategoryBrowser() {
+    const [items, setItems] = useState<Category[]>([])
+    const [parent, setParent] = useState<Category | null>(null)
+    const [message, setMessage] = useState('')
+    const [loading, setLoading] = useState(false)
 
+    async function loadCategories(category: Category | null) {
+        let url = '/api/rider/categories'
+        if (category) {
+            url += `?parent_id=${encodeURIComponent(category.id)}`
+        }
+
+        setLoading(true)
+        setMessage('Loading Categories...')
+
+        try {
+            const response = await fetch(url)
+            if (!response.ok) throw new Error()
+
+            const rows: Category[] = await response.json()
+            setItems(rows)
+            setParent(category)
+            setMessage(rows.length === 0 ? 'No categories found.' : '')
+        } catch {
+            setMessage('Could not load categories. PLease try again.')
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    return (
+        <div>
+            <button type='button' disabled={loading} onClick={() => loadCategories(null)}>
+                {parent ? 'Back to all catyegories' : 'Browse categories'}
+            </button>
+
+            {parent && <h3>{parent.name} subcategories</h3>}
+            {parent && (
+                <button type="submit" form="ride-search" name="category_id" value={parent.id} disabled={loading}>
+                    Show {parent.name} rides
+                </button>
+            )}
+            <p role="status">{message}</p>
+
+            <ul>
+                {items.map(item => (
+                    <li key={item.id}>
+                        {parent ? item.name : (
+                            <button type="button" disabled={loading} onClick={() => loadCategories(item)}>
+                                {item.name}
+                            </button>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    )
+}
 export default function WelcomePage({ firstName, role }: UserPageProps) {
     const [searchMethod, setSearchMethod] = useState('')
     const [results, setResults] = useState<Ride[]>([])
@@ -127,12 +189,14 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
             {role == 'Rider' && (
                 <section hidden={selectedRide !== null}>
                     <h2> Find a ride</h2>
-                    <form onSubmit={async (event) => {
+
+                    <form id="ride-search" onSubmit={async (event) => {
                         event.preventDefault()
-                        const form = new FormData(event.currentTarget)
+                        const button = (event.nativeEvent as SubmitEvent).submitter
+                        const form = new FormData(event.currentTarget, button)
                         const params = new URLSearchParams()
 
-                        for (const name of ['keyword', 'min_fare', 'max_fare']) {
+                        for (const name of ['keyword', 'min_fare', 'max_fare', 'category_id']) {
                             const value = String(form.get(name) ?? '').trimEnd()
                             if (value !== '') params.set(name, value)
                         }
@@ -171,6 +235,7 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
                             Search rides
                         </button>
                     </form>
+                    <CategoryBrowser />
                     <p role="status">{searchMethod}</p>
                     {results.length > 0 && (
                         <ul>

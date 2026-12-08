@@ -87,6 +87,7 @@ CREATE TABLE if not exists Driver (
   driver_email_address TEXT Primary Key NOT NULL CHECK (length(driver_email_address) <=30 ),  
   availability TEXT CHECK (length(availability) <= 15), 
   rating Decimal(2, 1),
+  balance_cents INTEGER NOT NULL DEFAULT 0,
   Foreign Key (driver_email_address) References User (email_address)
 )
 """

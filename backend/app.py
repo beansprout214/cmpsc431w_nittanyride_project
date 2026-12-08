@@ -27,6 +27,17 @@ class offeringBody(BaseModel):
   fare: float = Field(gt=0, allow_inf_nan=False)
   seats: int = Field(gt=0)
 
+class BookingBody(BaseModel):
+  ride_id: str
+  seats: int = Field(gt=0)
+  card_id: str
+
+class EditOfferingBody(BaseModel):
+  description: str = Field(min_length=1, max_length=250)
+  fare: float = Field(gt=0, allow_inf_nan=False)
+  seats: int = Field(ge=0)
+  original_seats: int = Field(ge=0)
+
 @app.post("/api/login")
 def login(request: Request, body: Body):
   email = body.email.strip().lower()
@@ -119,7 +130,77 @@ def get_ride_categories(request: Request):
     return [dict(row) for row in rows]
   finally:
     connection.close()
+@app.get("/api/driver/offerings")
+def get_my_offerings(request: Request):
+  driver(request)
+  email = request.session["email"]
+  query = """
+          SELECT ride_offering_ID as id, description, fare_rate AS fare, seat_capacity AS seats, availability
+          FROM Ride_Offerings
+          WHERE driver_email_address = ?
+          ORDER BY ride_offering_ID DESC
+          """
+  connection = get_db()
+  try:
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(query, (email,)).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
 
+@app.patch("/api/driver/offerings/{ride_id}/deactivate")
+def deactivate_offering(ride_id: str, request: Request):
+  driver(request)
+  email = request.session["email"]
+  query = """
+          UPDATE Ride_Offerings
+          SET availability = 'Unavailable'
+          WHERE ride_offering_ID = ?
+            AND driver_email_address = ?
+            AND availability = 'Available'
+          """
+
+  connection = get_db()
+  try:
+    with connection:
+      result = connection.execute(query,(ride_id, email))
+
+      if result.rowcount ==0:
+        raise HTTPException(404, "No active offering found for this driver")
+    return {"ok": True}
+  finally:
+    connection.close()
+
+@app.patch("/api/driver/offerings/{ride_id}")
+def edit_offering(ride_id: str, body: EditOfferingBody, request: Request):
+  driver(request)
+  email = request.session["email"]
+  description = body.description.strip()
+
+  if not description:
+    raise HTTPException(422, "Enter a ride description")
+
+  status = "Booked" if body.seats == 0 else "Available"
+
+  query = """
+          UPDATE Ride_Offerings
+          SET description = ?, fare_rate = ?, seat_capacity = ?, availability = ?
+          WHERE ride_offering_ID = ?
+          AND driver_email_address = ?
+          AND availability = 'Available'
+          AND seat_capacity = ?
+          """
+
+  connection = get_db()
+
+  try:
+    with connection:
+      result = connection.execute(query, (description, body.fare,body.seats,status, ride_id, email,body.original_seats))
+      if result.rowcount == 0:
+        raise HTTPException(409, "This offerign changed. Refresh and try again.")
+      return {"ok": True}
+  finally:
+    connection.close()
 @app.post("/api/driver/offerings", status_code =201)
 def publish_offering(request: Request, body: offeringBody):
   driver(request)
@@ -201,8 +282,35 @@ def get_payment_methods(request: Request):
   finally:
     connection.close()
 
+@app.get("/api/rider/categories")
+def browse_categories(request: Request, parent_id: str | None = None):
+  rider(request)
+  allQuery = """
+            SELECT category_ID AS id, category_name AS name
+            FROM categories
+            ORDER BY category_name
+            """
+  childrenQuery = """
+                  SELECT subcategory_ID AS id, subcategory_name AS name
+                  FROM subCategories
+                  WHERE parent_category_ID = ?
+                  ORDER BY subcategory_name
+                  """
+  connection = get_db()
+
+  try:
+    connection.row_factory = sqlite3.Row
+
+    if parent_id is None:
+      rows = connection.execute(allQuery).fetchall()
+    else:
+      rows = connection.execute(childrenQuery,(parent_id,)).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
+
 @app.get("/api/rides/search")
-def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: float | None = None):
+def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: float | None = None, category_id: str | None = None):
   rider(request)
   
   query = """
@@ -223,6 +331,7 @@ def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: 
     JOIN user AS u ON r.driver_email_address = u.email_address
     WHERE r.availability = 'Available'
       AND r.seat_capacity > 0
+      AND (:category_id IS NULL OR r.category_ID = :category_id)
       AND r.fare_rate >= :min_fare
       AND (:max_fare is NULL or r.fare_rate <= :max_fare)
       AND (
@@ -237,11 +346,81 @@ def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: 
     "keyword": f"%{keyword.strip()}%",
     "min_fare": min_fare,
     "max_fare": max_fare,
+    "category_id": category_id,
     }
   connection = get_db()
   try:
     connection.row_factory = sqlite3.Row
     rows = connection.execute(query,filters).fetchall()
     return [dict(row) for row in rows]
+  finally:
+    connection.close()
+
+@app.post("/api/rides/book", status_code = 201)
+def book_ride(request: Request, body: BookingBody):
+  rider(request)
+  email = request.session['email']
+  cardQuery = """
+            SELECT 1
+            FROM Payment_Information
+            WHERE card_ID = ? AND rider_email_address = ?
+            """
+  rideQuery = """
+            SELECT  r.driver_email_address, r.seat_capacity, CAST(ROUND(r.fare_rate * 100) AS INTEGER) AS fare_cents
+            FROM Ride_Offerings AS r
+            JOIN Driver AS d ON r.driver_email_address = d.driver_email_address
+            WHERE r.ride_offering_ID = ?
+            AND r.availability = 'Available'
+            AND r.seat_capacity >= ?
+            """
+  lastNumberQuery = """
+          SELECT COALESCE(MAX(CAST(substr(ride_request_ID, 4) AS INTEGER)), 0)
+          FROM Ride_Requests
+          WHERE ride_request_ID LIKE 'REQ%'
+          """
+  addRequestQuery = """
+            INSERT INTO Ride_Requests (ride_request_ID, rider_email_address, ride_offering_ID,date, number_seats, status, total_price)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?, 'Accepted', ?)
+            """
+  updateSeatsQuery = """
+            UPDATE Ride_Offerings
+            SET seat_capacity = ?, availability = ?
+            WHERE ride_offering_ID = ?
+            """
+  updateBalanceQuery = """
+            UPDATE Driver
+            SET balance_cents = balance_cents + ?
+            WHERE driver_email_address = ?
+            """
+  connection = get_db()
+
+  try:
+    with connection:
+      connection.execute("BEGIN IMMEDIATE")
+  
+      card = connection.execute(cardQuery, (body.card_id, email)).fetchone()
+
+      if card is None:
+        raise HTTPException(400, "Choose one of your saved cards.")
+
+      ride = connection.execute(rideQuery, (body.ride_id, body.seats)).fetchone()
+      if ride is None:
+        raise HTTPException(409, "Those seats are no longer available.")
+
+      driver_email, available_seats, fare_cents = ride
+      total_cents = fare_cents * body.seats
+      seats_left = available_seats - body.seats
+      availability = "Booked" if seats_left == 0 else "Available"
+
+      last_number = connection.execute(lastNumberQuery).fetchone()[0]
+      request_id = f"REQ{last_number + 1:03d}"
+
+      connection.execute(addRequestQuery, (
+        request_id, email, body.ride_id, body.seats, total_cents / 100
+      ))
+      connection.execute(updateSeatsQuery, (seats_left, availability, body.ride_id))
+      connection.execute(updateBalanceQuery, (total_cents, driver_email))
+
+    return {"id": request_id, "total_cents": total_cents}
   finally:
     connection.close()

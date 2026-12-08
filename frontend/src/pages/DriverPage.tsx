@@ -17,6 +17,13 @@ type OfferingDraft = {
     vehicle: Vehicle
     category: Category
 }
+type MyOffering = {
+    id: string
+    description: string
+    fare: number
+    seats: number
+    availability: string
+}
 
 export default function DriverPage({ firstName }: UserPageProps) {
     const [draft, setDraft] = useState<OfferingDraft | null>(null)
@@ -24,6 +31,14 @@ export default function DriverPage({ firstName }: UserPageProps) {
     const [vehicleMessage, setVehicleMessage] = useState('Loading Vehicles')
     const [categories, setCategories] = useState<Category[]>([])
     const [categoryMessage, setCategoryMessage] = useState('Loading Categories...')
+    const [publishing, setPublishing] = useState(false)
+    const [publishingMessage, setPublishingMessage] = useState('')
+    const [offerings, setOfferings] = useState<MyOffering[]>([])
+    const [offeringsMessage, setOfferingsMessage] = useState('Loading your offerings...')
+    const [refreshCount, setRefreshCount] = useState(0)
+    const [editingRide, setEditingRide] = useState<MyOffering | null>(null)
+    const [savingEdit, setSavingEdit] = useState(false)
+
 
     useEffect(() => {
         async function loadVehicles() {
@@ -63,6 +78,87 @@ export default function DriverPage({ firstName }: UserPageProps) {
 
         loadCategories()
     }, [])
+    useEffect(() => {
+        let active = true
+
+        async function loadOfferings() {
+            try {
+                const response = await fetch('/api/driver/offerings')
+                if (!response.ok) {
+                    throw new Error(`Could not load your offerings (${response.status}).`)
+                }
+
+                const rides: MyOffering[] = await response.json()
+                if (active) {
+                    setOfferings(rides)
+                    setOfferingsMessage(rides.length === 0 ? 'You have no offerings yet.' : '')
+                }
+            } catch (error) {
+                if (active) {
+                    setOfferingsMessage(error instanceof Error ? error.message : 'Could not load your offerings')
+                }
+            }
+        }
+
+        loadOfferings()
+        return () => {
+            active = false
+        }
+    }, [refreshCount])
+
+    async function deactivateOffering(rideId: string) {
+        if (!window.confirm(`Deactivate ride ${rideId}`)) return
+
+        try {
+            const response = await fetch(`/api/driver/offerings/${rideId}/deactivate`, {
+                method: 'PATCH'
+            })
+
+            if (!response.ok) {
+                setOfferingsMessage(`Could not deactivate the ride (${response.status}).`)
+                return
+            }
+
+            setRefreshCount(count => count + 1)
+        } catch {
+            setOfferingsMessage('Could not reach the server')
+        }
+    }
+    async function publishOffering() {
+        if (!draft || publishing) return
+
+        setPublishing(true)
+        setPublishingMessage('')
+
+        try {
+            const response = await fetch('/api/driver/offerings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    vehicle_id: draft.vehicle.id,
+                    category_id: draft.category.id,
+                    description: draft.description,
+                    fare: draft.fare,
+                    seats: draft.seats
+                }),
+            })
+            if (!response.ok) {
+                setPublishingMessage(`Could not publish the rdie (${response.status}).`)
+                return
+            }
+
+            const ride = await response.json()
+            setPublishingMessage(`Ride ${ride.id} published!`)
+            setDraft(null)
+            setRefreshCount(count => count + 1)
+        } catch {
+            setPublishingMessage('Could not confirm publication. Check rider search before trying again.')
+        } finally {
+            setPublishing(false)
+        }
+    }
+
+
     return (
         <main>
             <h1>Driver Dashboard</h1>
@@ -129,8 +225,96 @@ export default function DriverPage({ firstName }: UserPageProps) {
                     <p>Vehicle: {draft.vehicle.make} {draft.vehicle.model}</p>
                     <p>{draft.description}</p>
                     <p>{draft.fare.toFixed(2)} per seats | {draft.seats} seats available</p>
+                    <button type="button" onClick={publishOffering} disabled={publishing}>
+                        {publishing ? 'Publishing...' : 'Publish offering'}
+                    </button>
                 </section>
             )}
+            <p role="status">{publishingMessage}</p>
+            <section>
+                <h2>My offerings</h2>
+                <p role="status">{offeringsMessage}</p>
+                <ul>
+                    {offerings.map(ride => (
+                        <li key={ride.id}>
+                            <strong>{ride.id}</strong> - {ride.description}
+                            <div>${ride.fare.toFixed(2)} per seat | Seats: {ride.seats} | {ride.availability}</div>
+                            {ride.availability === 'Available' && (
+                                <>
+                                    <button type="button" onClick={() => setEditingRide(ride)}>
+                                        Edit
+                                    </button>
+                                    <button type="button" onClick={() => deactivateOffering(ride.id)}>
+                                        Deactivate
+                                    </button>
+                                </>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+                {editingRide && (
+                    <form onSubmit={async (event) => {
+                        event.preventDefault()
+                        const form = new FormData(event.currentTarget)
+                        setSavingEdit(true)
+                        setOfferingsMessage('')
+
+                        try {
+                            const response = await fetch(`/api/driver/offerings/${editingRide.id}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    description: form.get('description'),
+                                    fare: Number(form.get('fare')),
+                                    seats: Number(form.get('seats')),
+                                    original_seats: editingRide.seats,
+                                }),
+                            })
+
+                            if (!response.ok) {
+                                setOfferingsMessage(response.status === 409 ? 'This ride changed. Refresh the page and repoen the editor.' : `Could not save changes (${response.status}).`)
+                                return
+                            }
+
+                            setEditingRide(null)
+                            setRefreshCount(count => count + 1)
+                        } catch {
+                            setOfferingsMessage('Could not reach the server')
+                        } finally {
+                            setSavingEdit(false)
+                        }
+                    }}>
+                        <fieldset key={editingRide.id} disabled={savingEdit}>
+                            <legend>Edit offering {editingRide.id}</legend>
+
+                            <p>
+                                <label>
+                                    Description
+                                    <textarea name="description" defaultValue={editingRide.description} />
+                                </label>
+                            </p>
+                            <p>
+                                <label>
+                                    Fare per seat ($)
+                                    <input name="fare" type="number" min="0.01" step="0.01" defaultValue={editingRide.fare} />
+                                </label>
+                            </p>
+                            <p>
+                                <label>
+                                    Available seats
+                                    <input name="seats" type="number" min="0" step="1" defaultValue={editingRide.seats} />
+                                </label>
+                            </p>
+                            <button>
+                                {savingEdit ? 'Saving...' : 'Save changes'}
+                            </button>
+                            <button type="button" onClick={() => setEditingRide(null)}>
+                                Cancel
+                            </button>
+                        </fieldset>
+                    </form>
+                )}
+            </section>
         </main>
     )
 }
