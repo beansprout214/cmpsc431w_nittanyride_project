@@ -40,10 +40,14 @@ class EditOfferingBody(BaseModel):
 
 @app.post("/api/login")
 def login(request: Request, body: Body):
+  # Takes the email and strips it of whitespace and converts it to lowercase
   email = body.email.strip().lower()
   connection = get_db()
   cursor = connection.cursor()
+  
+  # Fetches the hashed password and first name based on the email address
   row = cursor.execute("SELECT password,first_name FROM User WHERE email_address = ?",(email,)).fetchone()
+  # Fetches the hashed password, rejects if it doesn't exist or fails to match
   stored_hash = None
   if row and row[0]:
     stored_hash = row[0]
@@ -56,12 +60,14 @@ def login(request: Request, body: Body):
   else:
     connection.close()
     raise HTTPException(status_code=401,detail="Invalid email or password")
+  # Only reaches this point if the password exists and matches
   support = cursor.execute("SELECT 1 FROM Support_Staff WHERE support_email_address = ?",(email,)).fetchone()
   driver = cursor.execute("SELECT 1 FROM Driver WHERE driver_email_address = ?",(email,)).fetchone()
   rider = cursor.execute("SELECT 1 FROM Rider WHERE rider_email_address = ?",(email,)).fetchone()
   connection.close()
   role = None
-  # Users only belong to a single role at any given time. This system is designed around that. Multi-role support is not intended for NittanyRide's MVP.
+  # Users only belong to a single role at any given time, and this system is
+  # designed around that. Multi-role support is not intended for NittanyRide's MVP.
   if support:
     role = "support_staff"
   elif driver:
@@ -78,11 +84,13 @@ def login(request: Request, body: Body):
 
 @app.post("/api/logout")
 def logout(request: Request):
+  # Logs the user out by clearing the session, which removes the data related to the user's login
   request.session.clear()
   return {"ok":True}
 
 @app.get("/api/rider")
 def rider(request: Request):
+  # Checks that the user has a session and if their session contains the correct role. Rejects otherwise
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
   if not request.session.get("role") == "rider":
@@ -91,6 +99,7 @@ def rider(request: Request):
 
 @app.get("/api/driver")
 def driver(request: Request):
+  # Checks that the user has a session and if their session contains the correct role. Rejects otherwise
   if not request.session:
     raise HTTPException(status_code=401,detail="No session")
   if not request.session.get("role") == "driver":
