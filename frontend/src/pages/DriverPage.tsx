@@ -1,3 +1,4 @@
+import { AddVehicle, DriverTrips } from './TripTools'
 import type { UserPageProps } from "../types";
 import { useState, useEffect } from 'react'
 
@@ -163,6 +164,8 @@ export default function DriverPage({ firstName }: UserPageProps) {
         <main>
             <h1>Driver Dashboard</h1>
             <p>Welcome, {firstName}</p>
+            <DriverTrips />
+            <AddVehicle onSave={vehicle => { setVehicles(current => [...current, vehicle]); setVehicleMessage('') }} />
             <form onSubmit={(event) => {
                 event.preventDefault()
                 const form = new FormData(event.currentTarget)
@@ -204,8 +207,8 @@ export default function DriverPage({ firstName }: UserPageProps) {
                 </p>
                 {vehicleMessage && <p role="status">{vehicleMessage}</p>}
                 <p>
-                    <label htmlFor="description">Ride Description</label><br />
-                    <textarea id="description" name="description" required />
+                    <label htmlFor="description">Ride description (include vehicle type and pickup zone)</label><br />
+                    <textarea id="description" name="description" placeholder="e.g. Sedan picking up at the HUB" maxLength={250} required />
                 </p>
                 <p>
                     <label htmlFor="fare">Fare per seat ($)</label><br />

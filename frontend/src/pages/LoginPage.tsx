@@ -5,10 +5,11 @@ import '../App.css'
 import logo from '../assets/nittanyride-logo.png'
 
 type LoginPageProps = {
+    onRegister: () => void
     onLogin: (user: UserPageProps) => void
 }
 
-export default function LoginPage({ onLogin }: LoginPageProps) {
+export default function LoginPage({ onLogin, onRegister }: LoginPageProps) {
     const [message, setMessage] = useState("")
 
     return (
@@ -74,6 +75,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                     />
                     <button type="submit">Sign In</button>
                 </form>
+                <button type="button" onClick={onRegister}>Create account</button>
                 <p role="status">{message}</p>
             </div>
         </main>

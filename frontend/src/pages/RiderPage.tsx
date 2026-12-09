@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { requestJson, errorText } from '../api'
+import { DemoCard, OfferingReviews } from './TripTools'
 import type { UserPageProps } from '../types'
 
 
@@ -29,6 +31,17 @@ type CheckoutProps = {
 type Category = {
     id: string
     name: string
+}
+
+type BookedRide = {
+    id: string
+    status: string
+    seats: number
+    total: number
+    vehicle: string
+    driver: string
+    rating: number | null
+    comment: string | null
 }
 
 function Checkout({ rideId, seats, onBooked }: CheckoutProps) {
@@ -100,6 +113,7 @@ function Checkout({ rideId, seats, onBooked }: CheckoutProps) {
     return (
         <fieldset>
             <legend>Choose payment method</legend>
+            <DemoCard onSave={card => { setCards(current => [...(current ?? []), card]); seSelectedCardId(card.id) }} />
             {cards.length === 0 && <p>No saved cards.</p>}
             {cards.map((card => (
                 <label key={card.id}>
@@ -117,62 +131,146 @@ function Checkout({ rideId, seats, onBooked }: CheckoutProps) {
         </fieldset>
     )
 }
-function CategoryBrowser() {
+function CategoryBrowser({ onBrowse, disabled }: { onBrowse: (id: string | null) => void; disabled: boolean }) {
+    const [path, setPath] = useState<Category[]>([])
     const [items, setItems] = useState<Category[]>([])
-    const [parent, setParent] = useState<Category | null>(null)
     const [message, setMessage] = useState('')
     const [loading, setLoading] = useState(false)
 
-    async function loadCategories(category: Category | null) {
-        let url = '/api/rider/categories'
-        if (category) {
-            url += `?parent_id=${encodeURIComponent(category.id)}`
-        }
-
+    async function open(next: Category[]) {
+        const current = next.at(-1)
         setLoading(true)
-        setMessage('Loading Categories...')
+        try {
+            const url = current ? '/api/rider/categories?parent_id=' + encodeURIComponent(current.id) : '/api/rider/categories'
+            const rows = await requestJson<Category[]>(url)
+            setPath(next)
+            setItems(rows)
+            setMessage('')
+            onBrowse(current?.id ?? null)
+        } catch (error) { setMessage(errorText(error)) }
+        finally { setLoading(false) }
+    }
+    return <section><h3>Browse by category</h3>
+        <button type="button" disabled={loading || disabled} onClick={() => open([])}>All categories</button>
+        {path.length === 2 && <p>Showing rides in {path[0].name} whose descriptions mention {path[1].name}.</p>}
+        {path.length > 0 && <>
+            <span> {path.map(item => item.name).join(' / ')} </span>
+            <button type="button" disabled={loading || disabled} onClick={() => open(path.slice(0,-1))}>Back one level</button>
+        </>}
+        <ul>{items.map(item => <li key={item.id}>
+            <button type="button" disabled={loading || disabled} onClick={() => open([...path, item])}>{item.name}</button>
+        </li>)}</ul><p role="status">{message}</p>
+    </section>
+}
+function MyRides() {
+    const [rides, setRides] = useState<BookedRide[]>([])
+    const [message, setMessage] = useState('')
+    const [loading, setLoading] = useState(false)
+
+    async function loadmyRides() {
+        setLoading(true)
+        setMessage('')
+        setRides([])
 
         try {
-            const response = await fetch(url)
-            if (!response.ok) throw new Error()
+            const response = await fetch('/api/rider/rides')
+            if (!response.ok) {
+                setMessage(`Could not load your rides (${response.status}).`)
+                return
+            }
 
-            const rows: Category[] = await response.json()
-            setItems(rows)
-            setParent(category)
-            setMessage(rows.length === 0 ? 'No categories found.' : '')
+            const data: BookedRide[] = await response.json()
+            setRides(data)
+            if (data.length === 0) setMessage('You have no ride requests yet.')
         } catch {
-            setMessage('Could not load categories. PLease try again.')
+            setMessage("Could not reach the server, try again.")
+        } finally {
+            setLoading(false)
+        }
+    }
+    async function saveReview(requestId: string, form: FormData) {
+        setLoading(true)
+        setMessage('')
+
+        try {
+            const response = await fetch(`/api/rider/rides/${requestId}/review`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    rating: Number(form.get('rating')),
+                    comment: String(form.get('comment') ?? ''),
+                }),
+            })
+
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({}))
+                setMessage(
+                    typeof error.detail === 'string'
+                        ? error.detail
+                        : `Review failed (${response.status})`
+                )
+                return
+            }
+
+            await loadmyRides()
+        } catch {
+            setMessage('Could not reach the server. Try again!')
         } finally {
             setLoading(false)
         }
     }
 
     return (
-        <div>
-            <button type='button' disabled={loading} onClick={() => loadCategories(null)}>
-                {parent ? 'Back to all catyegories' : 'Browse categories'}
+        <section>
+            <h2>My rides</h2>
+            <button type="button" onClick={loadmyRides} disabled={loading}>
+                {loading ? 'Loasding...' : 'Show my rides'}
             </button>
 
-            {parent && <h3>{parent.name} subcategories</h3>}
-            {parent && (
-                <button type="submit" form="ride-search" name="category_id" value={parent.id} disabled={loading}>
-                    Show {parent.name} rides
-                </button>
-            )}
             <p role="status">{message}</p>
-
             <ul>
-                {items.map(item => (
-                    <li key={item.id}>
-                        {parent ? item.name : (
-                            <button type="button" disabled={loading} onClick={() => loadCategories(item)}>
-                                {item.name}
-                            </button>
+                {rides.map(ride => (
+                    <li key={ride.id}>
+                        <strong>{ride.vehicle}</strong> with {ride.driver}
+                        <div>Status: {ride.status}</div>
+                        <div>Seats: {ride.seats} | Total: ${ride.total.toFixed(2)}</div>
+                        {ride.status === 'Completed' && (
+                            <div>
+                                {ride.rating === null ? (
+                                    <form onSubmit={(event) => {
+                                        event.preventDefault()
+                                        saveReview(ride.id, new FormData(event.currentTarget))
+                                    }}>
+                                        <label>
+                                            Rating
+                                            <select name="rating" defaultValue="" required>
+                                                <option value="" disabled>Choose a rating</option>
+                                                {[1, 2, 3, 4, 5].map(score => (
+                                                    <option key={score} value={score}>{score}/5</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        <p>
+                                            <label>
+                                                Comment (optional)<br />
+                                                <textarea name="comment" maxLength={250} />
+                                            </label>
+                                        </p>
+
+                                        <button type="submit" disabled={loading}> Submit review</button>
+                                    </form>
+                                ) : (
+                                    <>
+                                        <p>Your rating: {ride.rating}/5</p>
+                                        {ride.comment && <p>{ride.comment}</p>}
+                                    </>
+                                )}
+                            </div>
                         )}
                     </li>
                 ))}
             </ul>
-        </div>
+        </section>
     )
 }
 export default function WelcomePage({ firstName, role }: UserPageProps) {
@@ -181,6 +279,21 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
     const [selectedRide, setSelectedRide] = useState<Ride | null>(null)
     const [reviewedSeats, setReviewedSeats] = useState<number | null>(null)
 
+
+    const lastSearch = useRef(0)
+    async function search(params: URLSearchParams) {
+        const sequence = ++lastSearch.current
+        setResults([])
+        setSearchMethod('Searching...')
+        try {
+            const rides = await requestJson<Ride[]>('/api/rides/search?' + params)
+            if (sequence !== lastSearch.current) return
+            setResults(rides)
+            setSearchMethod(rides.length ? 'Rides found: ' + rides.length : 'No rides found.')
+        } catch (error) {
+            if (sequence === lastSearch.current) setSearchMethod(errorText(error))
+        }
+    }
 
     return (
         <main>
@@ -192,38 +305,21 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
 
                     <form id="ride-search" onSubmit={async (event) => {
                         event.preventDefault()
-                        const button = (event.nativeEvent as SubmitEvent).submitter
-                        const form = new FormData(event.currentTarget, button)
+                        const form = new FormData(event.currentTarget)
                         const params = new URLSearchParams()
-
-                        for (const name of ['keyword', 'min_fare', 'max_fare', 'category_id']) {
-                            const value = String(form.get(name) ?? '').trimEnd()
-                            if (value !== '') params.set(name, value)
+                        for (const key of ['keyword','zone','min_fare','max_fare']) {
+                            const value = String(form.get(key) ?? '').trim()
+                            if (value) params.set(key, value)
                         }
-
-                        setResults([])
-                        setSearchMethod('Searching...')
-
-                        try {
-                            const response = await fetch(`/api/rides/search?${params}`)
-                            if (!response.ok) {
-                                setSearchMethod(`Search failed (${response.status}).`)
-                                return
-                            }
-
-                            const rides: Ride[] = await response.json()
-                            setResults(rides)
-                            setSearchMethod(rides.length === 0 ? 'No rides found.' : `Rides found: ${rides.length}`
-                            )
-                        } catch {
-                            setSearchMethod('Could not reach the server. Please try again.')
-                        }
+                        await search(params)
                     }}>
                         <p>
                             <label htmlFor="keyword">Vehicle, driver, category or keyword</label><br />
                             <input id="keyword" name="keyword" type="search" />
                         </p>
                         <p>
+                            <label>Pickup zone in ride description <input name="zone" type="search" placeholder="e.g. Downtown" /></label>
+                        </p><p>
                             <label htmlFor="min_fare">Minimum Fare</label><br />
                             <input id="min_fare" name="min_fare" type="number" min="0" step="0.01" />
                         </p>
@@ -235,7 +331,10 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
                             Search rides
                         </button>
                     </form>
-                    <CategoryBrowser />
+                    <CategoryBrowser disabled={searchMethod === 'Searching...'} onBrowse={id => {
+                        if (id) { void search(new URLSearchParams({category_id: id})) }
+                        else { ++lastSearch.current; setResults([]); setSearchMethod('') }
+                    }} />
                     <p role="status">{searchMethod}</p>
                     {results.length > 0 && (
                         <ul>
@@ -261,6 +360,7 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
             {selectedRide && (
                 <section>
                     <h2>{selectedRide.vehicle}</h2>
+                    <OfferingReviews key={selectedRide.id} rideId={selectedRide.id} />
                     <p>{selectedRide.description}</p>
                     <p>Driver: {selectedRide.driver}</p>
                     <p>Driver Rating: {selectedRide.driverRating ?? 'Not yet rated'}</p>
@@ -281,6 +381,7 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
                     {reviewedSeats !== null && (
                         <section>
                             <h3>Review your ride request</h3>
+                            <p>Driver rating: {selectedRide.driverRating ?? 'Not yet rated'}</p>
                             <Checkout
                                 rideId={selectedRide.id}
                                 seats={reviewedSeats}
@@ -288,7 +389,7 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
                                     setSelectedRide(null)
                                     setReviewedSeats(null)
                                     setResults([])
-                                    setSearchMethod('Booking confirmed! Search again to see current availability.')
+                                    setSearchMethod('Booking confirmed with ' + selectedRide.driver + '. Driver rating: ' + (selectedRide.driverRating ?? 'Not yet rated'))
                                 }}
                             />
                             <p>{selectedRide.vehicle} with {selectedRide.driver}</p>
@@ -301,6 +402,7 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
                     </button>
                 </section>
             )}
+            {role === 'Rider' && selectedRide === null && <MyRides />}
         </main>
     )
 }
