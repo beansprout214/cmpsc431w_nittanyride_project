@@ -1,20 +1,30 @@
 import sqlite3
 from pydantic import BaseModel, Field
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import Depends, FastAPI, Request, HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError
 import os
 from dotenv import load_dotenv
 from pathlib import Path
+from contextlib import closing
+from uuid import uuid4
+from backend.accounts import account_routes, current_account, session_identity
 
 load_dotenv()
-app = FastAPI()
-app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_SECRET"])
-ph = PasswordHasher()
 
 def get_db():
   return sqlite3.connect(Path(__file__).resolve().parent.parent / "nittanyRide.db")
+
+def check_session(request: Request):
+  if request.session.get('email'):
+    with closing(get_db()) as db:
+      current_account(request, db)
+
+app = FastAPI(dependencies=[Depends(check_session)])
+app.add_middleware(SessionMiddleware, secret_key=os.environ["SESSION_SECRET"])
+ph = PasswordHasher()
+app.include_router(account_routes(get_db, ph))
 
 class Body(BaseModel):
   email:str
@@ -37,6 +47,10 @@ class EditOfferingBody(BaseModel):
   fare: float = Field(gt=0, allow_inf_nan=False)
   seats: int = Field(ge=0)
   original_seats: int = Field(ge=0)
+
+class ReviewBody(BaseModel):
+      rating: int = Field(ge=1, le=5)
+      comment: str = Field(default="", max_length=250)
 
 @app.post("/api/login")
 def login(request: Request, body: Body):
@@ -78,6 +92,7 @@ def login(request: Request, body: Body):
     raise HTTPException(status_code=401,detail="Invalid email or password")
   request.session.clear()
   request.session["email"] = email
+  request.session["identity"] = session_identity(stored_hash)
   request.session["role"] = role
   request.session["first_name"] = row[1]
   return {"first_name":row[1],"role":role}
@@ -319,7 +334,7 @@ def browse_categories(request: Request, parent_id: str | None = None):
     connection.close()
 
 @app.get("/api/rides/search")
-def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: float | None = None, category_id: str | None = None):
+def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: float | None = None, category_id: str | None = None, zone: str = ''):
   rider(request)
   
   query = """
@@ -340,7 +355,12 @@ def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: 
     JOIN user AS u ON r.driver_email_address = u.email_address
     WHERE r.availability = 'Available'
       AND r.seat_capacity > 0
-      AND (:category_id IS NULL OR r.category_ID = :category_id)
+      AND (:category_id IS NULL OR r.category_ID = :category_id OR EXISTS (
+        SELECT 1 FROM SubCategories s
+        WHERE s.subcategory_ID = :category_id AND s.parent_category_ID = r.category_ID
+          AND instr(lower(coalesce(r.description, '')), lower(s.subcategory_name)) > 0
+      ))
+      AND (:zone = '' OR instr(lower(coalesce(r.description, '')), lower(:zone)) > 0)
       AND r.fare_rate >= :min_fare
       AND (:max_fare is NULL or r.fare_rate <= :max_fare)
       AND (
@@ -353,6 +373,7 @@ def search_rides(request: Request, keyword: str='', min_fare: float=0,max_fare: 
 """
   filters = {
     "keyword": f"%{keyword.strip()}%",
+    "zone": zone.strip(),
     "min_fare": min_fare,
     "max_fare": max_fare,
     "category_id": category_id,
@@ -433,3 +454,168 @@ def book_ride(request: Request, body: BookingBody):
     return {"id": request_id, "total_cents": total_cents}
   finally:
     connection.close()
+
+@app.get("/api/rider/rides")
+def get_my_rides(request: Request):
+  rider(request)
+  email = request.session["email"]
+
+  query = """
+  SELECT
+  r.ride_request_ID AS id,
+  r.status,
+  r.number_seats AS seats,
+  r.total_price AS total,
+  v.make || ' ' || v.model AS vehicle,
+  u.first_name || ' ' || u.last_name AS driver,
+  rev.rating as rating,
+  rev.review AS comment
+  FROM Ride_Requests AS r
+  JOIN Ride_Offerings AS o ON r.ride_offering_ID = o.ride_offering_ID
+  JOIN Vehicle_Information AS v ON o.vehicle_ID = v.vehicle_ID
+  JOIN User AS u ON o.driver_email_address = u.email_address
+  LEFT JOIN Review AS rev ON rev.ride_request_ID = r.ride_request_ID
+  WHERE r.rider_email_address = ?
+  ORDER BY r.date DESC, r.ride_request_ID DESC
+  """
+
+  connection = get_db()
+  try:
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(query,(email,)).fetchall()
+    return [dict(row) for row in rows]
+  finally:
+    connection.close()
+
+@app.post("/api/rider/rides/{request_id}/review", status_code=201)
+def add_review(request_id: str, body: ReviewBody, request:Request):
+  rider(request)
+  email = request.session["email"]
+
+  bookingQuery = """
+      SELECT r.status, o.driver_email_address, v.review_ID
+      FROM Ride_Requests AS r
+      JOIN Ride_Offerings AS o ON o.ride_offering_ID = r.ride_offering_ID
+      LEFT JOIN Review AS v ON v.ride_request_ID = r.ride_request_ID
+      WHERE r.ride_request_ID = ? AND r.rider_email_address = ?
+  """
+
+  nextIdQuery = """
+        SELECT COALESCE (MAX(CAST(substr(review_ID,4) AS INTEGER)), 0) + 1
+        FROM Review
+        WHERE review_ID LIKE 'REV%'
+  """
+
+  insertQuery = """
+      INSERT INTO Review (review_ID, ride_request_ID, review, rating, date)
+      VALUES(?,?,?,?, CURRENT_TIMESTAMP)
+  """
+  ratingQuery = """
+      UPDATE Driver SET rating = (
+      SELECT ROUND (AVG(v.rating), 1)
+      FROM Review AS v
+      JOIN Ride_Requests AS r ON r.ride_request_ID = v.ride_request_ID
+      JOIN Ride_Offerings AS o ON o.ride_offering_ID = r.ride_offering_ID
+      WHERE o.driver_email_address = ? AND r.status = 'Completed'
+      )
+      WHERE driver_email_address = ?
+  """
+
+  connection = get_db()
+  try:
+    with connection:
+      connection.execute("BEGIN IMMEDIATE")
+      booking = connection.execute(bookingQuery, (request_id, email)).fetchone()
+
+      if booking is None:
+        raise HTTPException(404, "Ride request not found.")
+
+      status, driver_email, existing_review = booking
+      if status != "Completed":
+        raise HTTPException(409, "You can review a ride after it is completed")
+      if existing_review is not None:
+        raise HTTPException(409, "You already reviewed this ride")
+
+      next_id = connection.execute(nextIdQuery).fetchone()[0]
+      review_id = f"REV{next_id:03d}"
+      connection.execute(insertQuery, (review_id, request_id, body.comment.strip(), body.rating
+      ))
+      connection.execute(ratingQuery, (driver_email, driver_email))
+  finally:
+    connection.close()
+
+  return {"ok": True}
+
+
+class VehicleBody(BaseModel):
+    make: str = Field(min_length=1, max_length=25)
+    model: str = Field(min_length=1, max_length=25)
+    plate: str = Field(min_length=1, max_length=9)
+
+
+@app.post('/api/driver/vehicles', status_code=201)
+def add_vehicle(request: Request, body: VehicleBody):
+    driver(request)
+    make, model, plate = (value.strip() for value in (body.make, body.model, body.plate))
+    if not all((make, model, plate)):
+        raise HTTPException(422, 'Complete all vehicle fields.')
+    next_id = "SELECT COALESCE(MAX(CAST(substr(vehicle_ID,4) AS INTEGER)),0)+1 FROM Vehicle_Information WHERE vehicle_ID LIKE 'VEH%'"
+    insert = """INSERT INTO Vehicle_Information (vehicle_ID,driver_email_address,make,model,license_plate_number)
+                VALUES (?,?,?,?,?)"""
+    with closing(get_db()) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        vehicle_id = f"VEH{db.execute(next_id).fetchone()[0]:03d}"
+        db.execute(insert, (vehicle_id, request.session['email'], make, model, plate.upper()))
+    return {'id': vehicle_id, 'make': make, 'model': model}
+
+
+class DemoPayment(BaseModel):
+    last_four: str = Field(pattern=r'^[0-9]{4}$')
+
+
+@app.post('/api/rider/payment-methods', status_code=201)
+def add_demo_payment(request: Request, body: DemoPayment):
+    rider(request)
+    card_id = 'DEMO' + uuid4().hex[:24]
+    # The simulator uses a display label. Expiry and security code are unused.
+    insert = """INSERT INTO Payment_Information
+                (card_ID,rider_email_address,card_type,card_number,expiration_date,security_code)
+                VALUES (?,?,'Demo card',?,'','')"""
+    with closing(get_db()) as db, db:
+        db.execute(insert, (card_id, request.session['email'], body.last_four))
+    return {'id': card_id, 'cardType': 'Demo card', 'lastFour': body.last_four}
+
+
+@app.get('/api/driver/bookings')
+def driver_bookings(request: Request):
+    driver(request)
+    query = """SELECT r.ride_request_ID AS id, r.number_seats AS seats, o.description,
+                      u.first_name || ' ' || u.last_name AS rider
+               FROM Ride_Requests r JOIN Ride_Offerings o ON r.ride_offering_ID=o.ride_offering_ID
+               JOIN User u ON r.rider_email_address=u.email_address
+               WHERE o.driver_email_address=? AND r.status='Accepted' ORDER BY r.date DESC"""
+    with closing(get_db()) as db:
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute(query, (request.session['email'],))]
+
+
+@app.patch('/api/driver/bookings/{booking_id}/complete')
+def complete_booking(booking_id: str, request: Request):
+    driver(request)
+    query = """UPDATE Ride_Requests SET status='Completed' WHERE ride_request_ID=? AND status='Accepted'
+               AND ride_offering_ID IN (SELECT ride_offering_ID FROM Ride_Offerings WHERE driver_email_address=?)"""
+    with closing(get_db()) as db, db:
+        if db.execute(query, (booking_id, request.session['email'])).rowcount != 1:
+            raise HTTPException(409, 'This booking is unavailable for completion.')
+    return {'ok': True}
+
+
+@app.get('/api/rides/{ride_id}/reviews')
+def offering_reviews(ride_id: str, request: Request):
+    rider(request)
+    query = """SELECT v.review_ID AS id, v.rating, v.review AS comment
+               FROM Review v JOIN Ride_Requests r ON v.ride_request_ID=r.ride_request_ID
+               WHERE r.ride_offering_ID=? AND r.status='Completed' ORDER BY v.date DESC, v.review_ID DESC"""
+    with closing(get_db()) as db:
+        db.row_factory = sqlite3.Row
+        return [dict(row) for row in db.execute(query, (ride_id,))]

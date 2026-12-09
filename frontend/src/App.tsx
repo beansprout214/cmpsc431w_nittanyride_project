@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RegisterPage, ProfilePage } from './pages/AccountPage'
 import LoginPage from './pages/LoginPage'
 import RiderPage from './pages/RiderPage'
 import { formatRole } from './types';
@@ -47,19 +48,23 @@ export default function App() {
         return
       }
 
+      setShowProfile(false)
       setUser(null)
     } catch {
       setLogoutError("Could not reach the server. Please try again!")
     }
   }
 
+  const [registering, setRegistering] = useState(false)
+  const [showProfile, setShowProfile] = useState(false)
   let roleScreen
 
   if (checkSession) {
     return <p role="status">Checking your session…</p>
   }
   if (user === null) {
-    return <LoginPage onLogin={setUser} />
+    if (registering) return <RegisterPage onBack={() => setRegistering(false)} />
+    return <LoginPage onLogin={setUser} onRegister={() => setRegistering(true)} />
   }
   if (user.role === 'Rider') {
     roleScreen = <RiderPage {...user} />
@@ -75,7 +80,8 @@ export default function App() {
     <>
       <button type="button" onClick={handleLogout}>Sign Out</button>
       {logoutError && <p role="alert">{logoutError}</p>}
-      {roleScreen}
+      <button onClick={() => setShowProfile(!showProfile)}>{showProfile ? 'Back to dashboard' : 'My profile'}</button>
+      {showProfile ? <ProfilePage onSave={firstName => setUser({...user, firstName})} /> : roleScreen}
     </>
   )
 }
