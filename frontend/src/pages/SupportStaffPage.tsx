@@ -5,6 +5,7 @@ import type { UserPageProps } from '../types'
 
 type EmailChange = { current_email: string; new_email: string }
 
+// Review and approve changes to user emails
 export default function SupportStaffPage({ firstName }: UserPageProps) {
     const [request, setRequest] = useState<EmailChange | null>(null)
     const [busy, setBusy] = useState(false)

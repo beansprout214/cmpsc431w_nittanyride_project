@@ -25,7 +25,7 @@ type MyOffering = {
     seats: number
     availability: string
 }
-
+// Drivers can post rides, edit their offerings and manage bookings.
 export default function DriverPage({ firstName }: UserPageProps) {
     const [draft, setDraft] = useState<OfferingDraft | null>(null)
     const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -271,7 +271,8 @@ export default function DriverPage({ firstName }: UserPageProps) {
                                     description: form.get('description'),
                                     fare: Number(form.get('fare')),
                                     seats: Number(form.get('seats')),
-                                    original_seats: editingRide.seats,
+                                    original_seats: editingRide.seats,  /* Sends the old seat count so you can tell if someone
+                                                                        booked a seat while the driver was editing */
                                 }),
                             })
 

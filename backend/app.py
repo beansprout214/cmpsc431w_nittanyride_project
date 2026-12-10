@@ -426,6 +426,7 @@ def book_ride(request: Request, body: BookingBody):
 
   try:
     with connection:
+      # Makes sure two riders can't book the same seat.
       connection.execute("BEGIN IMMEDIATE")
   
       card = connection.execute(cardQuery, (body.card_id, email)).fetchone()

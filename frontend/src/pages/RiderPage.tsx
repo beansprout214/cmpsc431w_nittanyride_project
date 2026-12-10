@@ -43,7 +43,7 @@ type BookedRide = {
     rating: number | null
     comment: string | null
 }
-
+// Riders can search for rides, book seats and review completed trips.
 function Checkout({ rideId, seats, onBooked }: CheckoutProps) {
     const [cards, setCards] = useState<PaymentMethod[] | null>(null)
     const [selectedCardId, seSelectedCardId] = useState('')

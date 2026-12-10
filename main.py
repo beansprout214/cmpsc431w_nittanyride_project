@@ -31,10 +31,10 @@ cursor.execute("PRAGMA foreign_keys = ON;")
 # User table
 user_table = """
 CREATE TABLE if not exists User (
-  email_address TEXT Primary Key NOT NULL CHECK (length(email_address) <=30 ), 
-  password TEXT NOT NULL CHECK (length(password) <= 250), 
-  first_name TEXT CHECK (length(first_name) <= 25), 
-  last_name TEXT CHECK (length(last_name) <= 25), 
+  email_address TEXT Primary Key NOT NULL CHECK (length(email_address) <=30 ),
+  password TEXT NOT NULL CHECK (length(password) <= 250),
+  first_name TEXT CHECK (length(first_name) <= 25),
+  last_name TEXT CHECK (length(last_name) <= 25),
   phone_number TEXT
 )
 """
@@ -197,11 +197,11 @@ for i in payExec:
 # Vehicle Information table
 vehicle_information_table = """
 CREATE TABLE if not exists Vehicle_Information (
-  vehicle_ID TEXT Primary Key NOT NULL CHECK (length(vehicle_id) <= 9), 
-  driver_email_address TEXT NOT NULL CHECK (length(driver_email_address) <= 30), 
-  make TEXT CHECK (length(make) <= 25), 
-  model TEXT CHECK (length(model) <= 25), 
-  color TEXT CHECK (length(color) <= 25), 
+  vehicle_ID TEXT Primary Key NOT NULL CHECK (length(vehicle_id) <= 9),
+  driver_email_address TEXT NOT NULL CHECK (length(driver_email_address) <= 30),
+  make TEXT CHECK (length(make) <= 25),
+  model TEXT CHECK (length(model) <= 25),
+  color TEXT CHECK (length(color) <= 25),
   year TEXT CHECK (length(year) <= 4),
   license_plate_number TEXT NOT NULL CHECK (length(license_plate_number) <= 9),
   Foreign Key (driver_email_address) References Driver (driver_email_address)
@@ -228,14 +228,14 @@ for i in vExec:
 # Ride Type Application table
 ride_type_application_table = """
 CREATE TABLE if not exists Ride_Type_Application (
-  application_ID TEXT Primary Key NOT NULL CHECK (length(application_ID) <=9), 
+  application_ID TEXT Primary Key NOT NULL CHECK (length(application_ID) <=9),
   driver_email_address TEXT NOT NULL CHECK (length(driver_email_address) <= 30),
-  support_email_address TEXT NOT NULL CHECK (length(support_email_address) <= 30),  
-  date DATETIME NOT NULL, 
-  category TEXT CHECK (length(category) <= 25), 
-  fare_rate Decimal(5, 2), 
-  reason TEXT CHECK (length(reason) <= 250), 
-  description TEXT CHECK (length(description) <= 250), 
+  support_email_address TEXT NOT NULL CHECK (length(support_email_address) <= 30),
+  date DATETIME NOT NULL,
+  category TEXT CHECK (length(category) <= 25),
+  fare_rate Decimal(5, 2),
+  reason TEXT CHECK (length(reason) <= 250),
+  description TEXT CHECK (length(description) <= 250),
   application_status TEXT CHECK (length(application_status) <= 25),
   Foreign Key (driver_email_address) References Driver (driver_email_address),
   Foreign Key (support_email_address) References Support_Staff (support_email_address)

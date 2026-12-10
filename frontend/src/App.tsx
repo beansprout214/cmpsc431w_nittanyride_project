@@ -7,6 +7,7 @@ import type { UserPageProps } from './types'
 import DriverPage from './pages/DriverPage'
 import SupportStaffPage from './pages/SupportStaffPage'
 
+// Check who is signed in and decide what page is supposed to be shown
 export default function App() {
   const [user, setUser] = useState<UserPageProps | null>(null)
   const [logoutError, setLogoutError] = useState('')

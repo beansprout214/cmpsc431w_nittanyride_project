@@ -10,7 +10,7 @@ function PersonalFields({ profile }: { profile?: Profile }) {
         <p><label>Phone <input name="phone_number" type="tel" maxLength={30} defaultValue={profile?.phone_number ?? ''} /></label></p>
     </>
 }
-
+// A new rider and driver can register their account
 export function RegisterPage({ onBack }: { onBack: () => void }) {
     const [busy, setBusy] = useState(false)
     const [message, setMessage] = useState('')
@@ -37,7 +37,7 @@ export function RegisterPage({ onBack }: { onBack: () => void }) {
         <p role="status">{message}</p><button type="button" onClick={onBack}>Back to sign in</button>
     </main>
 }
-
+// Users can update their personal details and password or request and email change.
 export function ProfilePage({ onSave }: { onSave: (firstName: string) => void }) {
     const [profile, setProfile] = useState<Profile | null>(null)
     const [message, setMessage] = useState('')
@@ -72,17 +72,9 @@ export function ProfilePage({ onSave }: { onSave: (firstName: string) => void })
         </form>
         <details className="dashboard-card">
             <summary>Request an email change</summary>
-            <form onSubmit={event => {
-                event.preventDefault()
-                const next = String(new FormData(event.currentTarget).get('new_email') ?? '').trim()
-                const subject = encodeURIComponent('NittanyRide email change request')
-                const body = encodeURIComponent('Please review my request to change my account email from ' + profile.email + ' to ' + next + '.')
-                const inbox = String(import.meta.env.VITE_SUPPORT_EMAIL ?? '').trim()
-                window.location.href = 'mailto:' + encodeURIComponent(inbox) + '?subject=' + subject + '&body=' + body
-            }}>
-                <label>Requested email <input type="email" name="new_email" maxLength={30} required /></label>
-                <button>Open email draft</button>
-                <p>Send the draft to your Support Staff contact. Keep using your current sign-in email until they approve the request.</p>
+            <form >
+                <p>New Email <input /></p>
+                <button type="button">Send email to Support Staff (demo)</button>
             </form>
         </details>
     </>}<p role="status">{message}</p></main>

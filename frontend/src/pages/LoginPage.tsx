@@ -8,7 +8,7 @@ type LoginPageProps = {
     onRegister: () => void
     onLogin: (user: UserPageProps) => void
 }
-
+// Signs the user in and passes their name & role to App.tsx
 export default function LoginPage({ onLogin, onRegister }: LoginPageProps) {
     const [message, setMessage] = useState("")
 
