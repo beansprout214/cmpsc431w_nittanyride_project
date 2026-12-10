@@ -1,6 +1,7 @@
 # CMPSC431 NittanyRide Project
 
 ## Project Description/Context
+
 NittanyRide is a ride-sharing platform aimed at providing accessible transportation to Penn State students, staff, and visitors. The platform was proposed by Bruce Wayne, an owner of a private investment fund looking to improve the flow of transportation within Penn State’s main campus and around downtown State College.
 
 Mr. Wayne got the inspiration for NittanyRide from seeing the challenges posed by transportation for students who do not own a personal vehicle. The goal of the NittanyRide platform is to provide consistent and reliable transportation to riders at Penn State. In many college towns, riders often encounter problems obtaining transportation between classes and during evening hours when ride options are fewer. Alongside ride availability issues, college towns often experience issue with inconsistent pricing.
@@ -8,6 +9,7 @@ Mr. Wayne got the inspiration for NittanyRide from seeing the challenges posed b
 NittanyRide plans to bridge the gap between riders and drivers, allowing riders to request rides and safely and efficiently manage payments. Drivers on the platform will be able to post ride offerings and will be provided with a large rider base. In addition, for both riders and drivers, NittanyRide will provide an in-depth rating and review system, allowing both riders and drivers a comfortable experience when using the platform
 
 To provide a test run for the platform, Mr. Wayne contacted the Computer Science and Engineering Department of Penn State University (PSU). Mr. Wayne selected Dr. Ray and the students in CMPSC 431w to design and build prototypes of the NittanyRide platform.
+
 ## Explanation of the directory structure and file organization.
 
 `src/` contains the majority of the database-related files, such as `main.py` and `nittanyRide.db`.
@@ -50,5 +52,5 @@ To provide a test run for the platform, Mr. Wayne contacted the Computer Science
 
 ## Execution
 
-8.  To run the backend, open a terminal inside of backend/ and run the command `uv run uvicorn backend.app:app --reload`
+8.  To run the backend, open a terminal inside of the project root and run the command `uv run uvicorn backend.app:app --reload`
 9.  To run the frontend, open a terminal inside of frontend/ and run the command `npm run dev`
