@@ -45,7 +45,7 @@ export default function SupportStaffPage({ firstName }: UserPageProps) {
     return <main>
         <h1>Support Staff Dashboard</h1>
         <p>Welcome, {firstName}</p>
-        <section>
+        <section className="dashboard-card">
             <h2>Email change requests</h2>
             {request === null ? <form onSubmit={review}>
                 <p>Use the addresses from the request in your support inbox.</p>

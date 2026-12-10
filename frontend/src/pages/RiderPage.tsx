@@ -155,7 +155,7 @@ function CategoryBrowser({ onBrowse, disabled }: { onBrowse: (id: string | null)
         {path.length === 2 && <p>Showing rides in {path[0].name} whose descriptions mention {path[1].name}.</p>}
         {path.length > 0 && <>
             <span> {path.map(item => item.name).join(' / ')} </span>
-            <button type="button" disabled={loading || disabled} onClick={() => open(path.slice(0,-1))}>Back one level</button>
+            <button type="button" disabled={loading || disabled} onClick={() => open(path.slice(0, -1))}>Back one level</button>
         </>}
         <ul>{items.map(item => <li key={item.id}>
             <button type="button" disabled={loading || disabled} onClick={() => open([...path, item])}>{item.name}</button>
@@ -221,14 +221,14 @@ function MyRides() {
     }
 
     return (
-        <section>
+        <section className="dashboard-card">
             <h2>My rides</h2>
             <button type="button" onClick={loadmyRides} disabled={loading}>
                 {loading ? 'Loasding...' : 'Show my rides'}
             </button>
 
             <p role="status">{message}</p>
-            <ul>
+            <ul className="ride-results">
                 {rides.map(ride => (
                     <li key={ride.id}>
                         <strong>{ride.vehicle}</strong> with {ride.driver}
@@ -300,14 +300,14 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
             <h1> {role} Dashboard</h1>
             <p>Welcome, {firstName}</p>
             {role == 'Rider' && (
-                <section hidden={selectedRide !== null}>
+                <section className="dashboard-card" hidden={selectedRide !== null}>
                     <h2> Find a ride</h2>
 
                     <form id="ride-search" onSubmit={async (event) => {
                         event.preventDefault()
                         const form = new FormData(event.currentTarget)
                         const params = new URLSearchParams()
-                        for (const key of ['keyword','zone','min_fare','max_fare']) {
+                        for (const key of ['keyword', 'zone', 'min_fare', 'max_fare']) {
                             const value = String(form.get(key) ?? '').trim()
                             if (value) params.set(key, value)
                         }
@@ -332,12 +332,12 @@ export default function WelcomePage({ firstName, role }: UserPageProps) {
                         </button>
                     </form>
                     <CategoryBrowser disabled={searchMethod === 'Searching...'} onBrowse={id => {
-                        if (id) { void search(new URLSearchParams({category_id: id})) }
+                        if (id) { void search(new URLSearchParams({ category_id: id })) }
                         else { ++lastSearch.current; setResults([]); setSearchMethod('') }
                     }} />
                     <p role="status">{searchMethod}</p>
                     {results.length > 0 && (
-                        <ul>
+                        <ul className="ride-results">
                             {results.map((ride) => (
                                 <li key={ride.id}>
                                     <strong> {ride.vehicle}</strong> | ${ride.fareRate.toFixed(2)} per seat

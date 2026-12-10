@@ -78,10 +78,13 @@ export default function App() {
 
   return (
     <>
-      <button type="button" onClick={handleLogout}>Sign Out</button>
-      {logoutError && <p role="alert">{logoutError}</p>}
-      <button onClick={() => setShowProfile(!showProfile)}>{showProfile ? 'Back to dashboard' : 'My profile'}</button>
-      {showProfile ? <ProfilePage onSave={firstName => setUser({...user, firstName})} /> : roleScreen}
+      <nav className="account-top">
+        <strong>Nittany Ride</strong>
+        <button type="button" onClick={handleLogout}>Sign Out</button>
+        {logoutError && <p role="alert">{logoutError}</p>}
+        <button onClick={() => setShowProfile(!showProfile)}>{showProfile ? 'Back to dashboard' : 'My profile'}</button>
+        {showProfile ? <ProfilePage onSave={firstName => setUser({ ...user, firstName })} /> : roleScreen}
+      </nav>
     </>
   )
 }

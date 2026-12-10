@@ -15,7 +15,7 @@ export function RegisterPage({ onBack }: { onBack: () => void }) {
     const [busy, setBusy] = useState(false)
     const [message, setMessage] = useState('')
     const [created, setCreated] = useState(false)
-    return <main><h1>Create account</h1>
+    return <main className='login-page'><h1>Create account</h1>
         {!created && <form onSubmit={async event => {
             event.preventDefault()
             const data = Object.fromEntries(new FormData(event.currentTarget))
@@ -48,9 +48,9 @@ export function ProfilePage({ onSave }: { onSave: (firstName: string) => void })
             .catch(error => { if (active) setMessage(errorText(error)) })
         return () => { active = false }
     }, [])
-    return <main><h1>My profile</h1>{profile && <>
+    return <main className='profile-page'><h1>My profile</h1>{profile && <>
         <p>Sign-in email: {profile.email}</p>
-        <form onSubmit={async event => {
+        <form className="dashboard-card" onSubmit={async event => {
             event.preventDefault()
             const form = event.currentTarget
             const data = Object.fromEntries(new FormData(form))
@@ -58,7 +58,7 @@ export function ProfilePage({ onSave }: { onSave: (firstName: string) => void })
             setBusy(true)
             setMessage('')
             try {
-                const saved = await requestJson<{first_name: string}>('/api/profile', 'PATCH', data)
+                const saved = await requestJson<{ first_name: string }>('/api/profile', 'PATCH', data)
                 onSave(saved.first_name)
                 for (const input of form.querySelectorAll<HTMLInputElement>('input[type="password"]')) input.value = ''
                 setMessage('Profile saved.')
@@ -70,7 +70,7 @@ export function ProfilePage({ onSave }: { onSave: (firstName: string) => void })
             <p><label>New password <input name="new_password" type="password" autoComplete="new-password" minLength={8} maxLength={128} /></label></p>
             <button disabled={busy}>Save profile</button>
         </form>
-        <details>
+        <details className="dashboard-card">
             <summary>Request an email change</summary>
             <form onSubmit={event => {
                 event.preventDefault()

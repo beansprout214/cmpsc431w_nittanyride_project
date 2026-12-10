@@ -166,7 +166,7 @@ export default function DriverPage({ firstName }: UserPageProps) {
             <p>Welcome, {firstName}</p>
             <DriverTrips />
             <AddVehicle onSave={vehicle => { setVehicles(current => [...current, vehicle]); setVehicleMessage('') }} />
-            <form onSubmit={(event) => {
+            <form className="dashboard-card" onSubmit={(event) => {
                 event.preventDefault()
                 const form = new FormData(event.currentTarget)
                 const vehicle = vehicles.find(item => item.id === form.get('vehicleId'))
@@ -182,6 +182,7 @@ export default function DriverPage({ firstName }: UserPageProps) {
                 }
                 )
             }}>
+                <h2>Publish a ride</h2>
                 <p>
                     <label htmlFor="categoryId">Ride category</label><br />
                     <select id="categoryId" name="categoryId" defaultValue="" required>
@@ -234,10 +235,10 @@ export default function DriverPage({ firstName }: UserPageProps) {
                 </section>
             )}
             <p role="status">{publishingMessage}</p>
-            <section>
+            <section className='dashboard-card'>
                 <h2>My offerings</h2>
                 <p role="status">{offeringsMessage}</p>
-                <ul>
+                <ul className='driver-offerings'>
                     {offerings.map(ride => (
                         <li key={ride.id}>
                             <strong>{ride.id}</strong> - {ride.description}

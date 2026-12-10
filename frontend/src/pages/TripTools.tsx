@@ -9,22 +9,24 @@ type Review = { id: string; rating: number; comment: string | null }
 export function AddVehicle({ onSave }: { onSave: (vehicle: Vehicle) => void }) {
     const [message, setMessage] = useState('')
     const [busy, setBusy] = useState(false)
-    return <details><summary>Register a vehicle</summary><form onSubmit={async event => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const data = Object.fromEntries(new FormData(form))
-        setBusy(true)
-        try {
-            const vehicle = await requestJson<Vehicle>('/api/driver/vehicles', 'POST', data)
-            onSave(vehicle); form.reset(); setMessage('Vehicle added to your offering form.')
-        } catch (error) { setMessage(errorText(error)) }
-        finally { setBusy(false) }
-    }}>
-        <p><label>Make <input name="make" required maxLength={25} /></label></p>
-        <p><label>Model <input name="model" required maxLength={25} /></label></p>
-        <p><label>License plate <input name="plate" required maxLength={9} /></label></p>
-        <button disabled={busy}>Add vehicle</button>
-    </form><p role="status">{message}</p></details>
+    return <details className='dashboard-card'>
+        <summary>Register a vehicle</summary>
+        <form onSubmit={async event => {
+            event.preventDefault()
+            const form = event.currentTarget
+            const data = Object.fromEntries(new FormData(form))
+            setBusy(true)
+            try {
+                const vehicle = await requestJson<Vehicle>('/api/driver/vehicles', 'POST', data)
+                onSave(vehicle); form.reset(); setMessage('Vehicle added to your offering form.')
+            } catch (error) { setMessage(errorText(error)) }
+            finally { setBusy(false) }
+        }}>
+            <p><label>Make <input name="make" required maxLength={25} /></label></p>
+            <p><label>Model <input name="model" required maxLength={25} /></label></p>
+            <p><label>License plate <input name="plate" required maxLength={9} /></label></p>
+            <button disabled={busy}>Add vehicle</button>
+        </form><p role="status">{message}</p></details>
 }
 
 export function DriverTrips() {
@@ -47,8 +49,8 @@ export function DriverTrips() {
         } catch (error) { setMessage(errorText(error)) }
         finally { setBusy(false) }
     }
-    return <section><h2>Accepted bookings</h2><button disabled={busy} onClick={load}>Show bookings</button>
-        <ul>{trips.map(trip => <li key={trip.id}>{trip.description} — {trip.rider}, {trip.seats} seat(s)
+    return <section className='dashboard-card'><h2>Accepted bookings</h2><button disabled={busy} onClick={load}>Show bookings</button>
+        <ul className='ride-results'>{trips.map(trip => <li key={trip.id}>{trip.description} — {trip.rider}, {trip.seats} seat(s)
             <button disabled={busy} onClick={() => complete(trip.id)}>Mark completed</button>
         </li>)}</ul><p role="status">{message}</p></section>
 }
@@ -61,7 +63,7 @@ export function DemoCard({ onSave }: { onSave: (card: Card) => void }) {
         const form = event.currentTarget
         setBusy(true)
         try {
-            const card = await requestJson<Card>('/api/rider/payment-methods','POST',{last_four: new FormData(form).get('last_four')})
+            const card = await requestJson<Card>('/api/rider/payment-methods', 'POST', { last_four: new FormData(form).get('last_four') })
             onSave(card); form.reset(); setMessage('Demo card selected.')
         } catch (error) { setMessage(errorText(error)) }
         finally { setBusy(false) }
