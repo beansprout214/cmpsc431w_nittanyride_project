@@ -2,15 +2,13 @@
 
 ## Project Description/Context
 
-
-
 ## Explanation of the directory structure and file organization.
 
 `src/` contains the majority of the database-related files, such as `main.py` and `nittanyRide.db`.
 
 `src/csv_files` contains all of the CSV files `main.py` runs in order to create and populate the schemas in the database.
 
-`src/frontend` contains all of the `*.py` files related to the React/Vite frontend, including the pages actually served to the users. 
+`src/frontend` contains all of the `*.py` files related to the React/Vite frontend, including the pages actually served to the users.
 
 `src/backend` contains all of the `*.py` files related to the FastAPI/SQLite backend, including some utility .py files such as `accounts.py` and `hash_passwords.py`
 
@@ -37,5 +35,5 @@
 
 ## Execution
 
-7.  To run the backend, open a terminal inside of backend/ and run the command `uv run fastapi dev app.py`
+7.  To run the backend, open a terminal inside of backend/ and run the command `uv run uvicorn backend.app:app --reload`
 8.  To run the frontend, open a terminal inside of frontend/ and run the command `npm run dev`
