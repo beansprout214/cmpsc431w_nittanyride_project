@@ -6,23 +6,6 @@ connection = sqlite3.connect('nittanyRide.db')
 # Cursur for later use
 cursor = connection.cursor()
 
-# Need to replace with ignore statements
-cursor.execute("DROP TABLE IF EXISTS User")
-cursor.execute("DROP TABLE IF EXISTS Rider")
-cursor.execute("DROP TABLE IF EXISTS Driver")
-cursor.execute("DROP TABLE IF EXISTS Support_Staff")
-cursor.execute("DROP TABLE IF EXISTS Home_Address")
-cursor.execute("DROP TABLE IF EXISTS Payment_Information")
-cursor.execute("DROP TABLE IF EXISTS Vehicle_Information")
-cursor.execute("DROP TABLE IF EXISTS Ride_Type_Application")
-cursor.execute("DROP TABLE IF EXISTS Categories")
-cursor.execute("DROP TABLE IF EXISTS SubCategories")
-cursor.execute("DROP TABLE IF EXISTS Ride_Offerings")
-cursor.execute("DROP TABLE IF EXISTS Ride_Requests")
-cursor.execute("DROP TABLE IF EXISTS Review")
-cursor.execute("DROP TABLE IF EXISTS Lost_Report_Table")
-cursor.execute("DROP TABLE IF EXISTS Cancellation_Table")
-
 
 # Need to enable foreign key support in sqlite
 cursor.execute("PRAGMA foreign_keys = ON;")
@@ -48,7 +31,7 @@ except Exception as e:
 print("User Table: ")
 with open('csv_files/user.csv', 'r') as userFile:
   for row in userFile:
-    cursor.execute("INSERT INTO User (email_address, password, first_name, last_name, phone_number) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO User (email_address, password, first_name, last_name, phone_number) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 userExec = cursor.execute("SELECT * FROM User").fetchall()
@@ -73,7 +56,7 @@ except Exception as e:
 print("\nRider Table: ")
 with open('csv_files/rider.csv', 'r') as riderFile:
   for row in riderFile:
-    cursor.execute("INSERT INTO Rider (rider_email_address, rider_type) VALUES (?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Rider (rider_email_address, rider_type) VALUES (?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 riderExec = cursor.execute("SELECT * FROM Rider").fetchall()
@@ -101,7 +84,7 @@ except Exception as e:
 print("\nDriver Table: ")
 with open('csv_files/driver.csv', 'r') as driverFile:
   for row in driverFile:
-    cursor.execute("INSERT INTO Driver (driver_email_address, availability, rating) VALUES (?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Driver (driver_email_address, availability, rating) VALUES (?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 driverExec = cursor.execute("SELECT * FROM Driver").fetchall()
@@ -127,7 +110,7 @@ except Exception as e:
 print("\nSupport Staff Table: ")
 with open('csv_files/support_staff.csv', 'r') as supportFile:
   for row in supportFile:
-    cursor.execute("INSERT INTO Support_Staff (support_email_address, position) VALUES (?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Support_Staff (support_email_address, position) VALUES (?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 supportExec = cursor.execute("SELECT * FROM Support_Staff").fetchall()
@@ -156,7 +139,7 @@ except Exception as e:
 print("\nHome Address Table: ")
 with open('csv_files/home_address.csv', 'r') as addrsFile:
   for row in addrsFile:
-    cursor.execute("INSERT INTO Home_Address (account_email_address, street, city, state, zip_code) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Home_Address (account_email_address, street, city, state, zip_code) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 addrsExec = cursor.execute("SELECT * FROM Home_Address").fetchall()
@@ -186,7 +169,7 @@ except Exception as e:
 print("\nPayment Information Table: ")
 with open('csv_files/payment_information.csv', 'r') as payFile:
   for row in payFile:
-    cursor.execute("INSERT INTO Payment_Information (card_ID, rider_email_address, card_type, card_number, expiration_date, security_code) VALUES (?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Payment_Information (card_ID, rider_email_address, card_type, card_number, expiration_date, security_code) VALUES (?,?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 payExec = cursor.execute("SELECT * FROM Payment_Information").fetchall()
@@ -217,7 +200,7 @@ except Exception as e:
 print("\nVehicle Information Table: ")
 with open('csv_files/vehicle_information.csv', 'r') as vFile:
   for row in vFile:
-    cursor.execute("INSERT INTO Vehicle_Information (vehicle_ID, driver_email_address, make, model, color, year, license_plate_number) VALUES (?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Vehicle_Information (vehicle_ID, driver_email_address, make, model, color, year, license_plate_number) VALUES (?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 vExec = cursor.execute("SELECT * FROM Vehicle_Information").fetchall()
@@ -251,7 +234,7 @@ except Exception as e:
 print("\nRide Type Application Table: ")
 with open('csv_files/ride_type_application.csv', 'r') as rideappFile:
   for row in rideappFile:
-    cursor.execute("INSERT INTO Ride_Type_Application (application_ID, driver_email_address, support_email_address, date, category, fare_rate, reason, description, application_status) VALUES (?,?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Ride_Type_Application (application_ID, driver_email_address, support_email_address, date, category, fare_rate, reason, description, application_status) VALUES (?,?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 rideappExec = cursor.execute("SELECT * FROM Ride_Type_Application").fetchall()
@@ -276,7 +259,7 @@ except Exception as e:
 print("\nCategories Table: ")
 with open('csv_files/categories.csv', 'r') as categoryFile:
   for row in categoryFile:
-    cursor.execute("INSERT INTO Categories (category_ID, category_name) VALUES (?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Categories (category_ID, category_name) VALUES (?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 categoryExec = cursor.execute("SELECT * FROM Categories").fetchall()
@@ -303,7 +286,7 @@ except Exception as e:
 print("\nSubCategories Table: ")
 with open('csv_files/subcategories.csv', 'r') as subcategoryFile:
   for row in subcategoryFile:
-    cursor.execute("INSERT INTO SubCategories (subcategory_ID, parent_category_ID, subcategory_name) VALUES (?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO SubCategories (subcategory_ID, parent_category_ID, subcategory_name) VALUES (?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 subcategoryExec = cursor.execute("SELECT * FROM SubCategories").fetchall()
@@ -337,7 +320,7 @@ except Exception as e:
 print("\nRide Offerings Table: ")
 with open('csv_files/ride_offerings.csv', 'r') as offeringFile:
   for row in offeringFile:
-    cursor.execute("INSERT INTO Ride_Offerings (ride_offering_ID, driver_email_address, vehicle_ID, category_ID, description, availability, fare_rate, seat_capacity) VALUES (?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Ride_Offerings (ride_offering_ID, driver_email_address, vehicle_ID, category_ID, description, availability, fare_rate, seat_capacity) VALUES (?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 offeringExec = cursor.execute("SELECT * FROM Ride_Offerings").fetchall()
@@ -368,7 +351,7 @@ except Exception as e:
 print("\nRide Requests Table: ")
 with open('csv_files/ride_requests.csv', 'r') as requestFile:
   for row in requestFile:
-    cursor.execute("INSERT INTO Ride_Requests (ride_request_ID, rider_email_address, ride_offering_ID, date, number_seats, status, total_price) VALUES (?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Ride_Requests (ride_request_ID, rider_email_address, ride_offering_ID, date, number_seats, status, total_price) VALUES (?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 requestsExec = cursor.execute("SELECT * FROM Ride_Requests").fetchall()
@@ -397,7 +380,7 @@ except Exception as e:
 print("\nReview Table: ")
 with open('csv_files/review.csv', 'r') as revFile:
   for row in revFile:
-    cursor.execute("INSERT INTO Review (review_ID, ride_request_ID, review, rating, date) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Review (review_ID, ride_request_ID, review, rating, date) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 reviewExec = cursor.execute("SELECT * FROM Review").fetchall()
@@ -435,7 +418,7 @@ except Exception as e:
 print("\nLost Item Report Table: ")
 with open('csv_files/lost_report.csv', 'r') as lostFile:
   for row in lostFile:
-    cursor.execute("INSERT INTO Lost_Report_Table (report_ID, ride_offering_ID, rider_email_address, driver_email_address, report_type, item_name, description, image_path, status, date_reported, date_resolved) VALUES (?,?,?,?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Lost_Report_Table (report_ID, ride_offering_ID, rider_email_address, driver_email_address, report_type, item_name, description, image_path, status, date_reported, date_resolved) VALUES (?,?,?,?,?,?,?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 lostExec = cursor.execute("SELECT * FROM Lost_Report_Table").fetchall()
@@ -466,7 +449,7 @@ except Exception as e:
 print("\nCancellation Table: ")
 with open('csv_files/cancellation.csv', 'r') as cancelFile:
   for row in cancelFile:
-    cursor.execute("INSERT INTO Cancellation_Table (cancellation_ID, ride_offering_ID, assigned_support_email_address, status, date) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
+    cursor.execute("INSERT OR IGNORE INTO Cancellation_Table (cancellation_ID, ride_offering_ID, assigned_support_email_address, status, date) VALUES (?,?,?,?,?)", row.rstrip("\n").split(","))
     connection.commit()
 
 cancelExec = cursor.execute("SELECT * FROM Cancellation_Table").fetchall()
