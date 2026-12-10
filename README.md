@@ -38,4 +38,4 @@
 ## Execution
 
 7.  To run the backend, open a terminal inside of backend/ and run the command `uv run fastapi dev app.py`
-8.  To run the frontend, open a terminal inside of frontend/ and run the command `someone fill this in with something real because i forgot how to run the frontend`
+8.  To run the frontend, open a terminal inside of frontend/ and run the command `npm run dev`
